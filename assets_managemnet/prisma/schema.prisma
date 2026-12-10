@@ -1,0 +1,84 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  name            String?
+  password        String    // bcrypt hashed password
+  role            Role      @relation(fields: [roleId], references: [id])
+  roleId          String
+
+  // 2FA / TOTP
+  twoFactorEnabled   Boolean   @default(false)
+  totpSecret         String?   // encrypted TOTP secret
+  backupCodes        String?   // encrypted JSON array of backup codes
+
+  // Department
+  department      Department? @relation(fields: [departmentId], references: [id])
+  departmentId    String?
+
+  // Emails created by this user
+  emailsCreated   Email[] @relation("CreatedBy")
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model Role {
+  id          String      @id @default(cuid())
+  name        String      @unique // admin, manager, employee, viewer
+  description String?
+  permissions Permission[]
+  users       User[]
+  createdAt   DateTime    @default(now())
+}
+
+model Permission {
+  id    String  @id @default(cuid())
+  name  String  @unique // create:emails, edit:emails, delete:emails, manage:users, etc.
+  roles Role[]
+}
+
+model Department {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  users     User[]
+  emails    Email[] @relation("DepartmentEmails")
+  createdAt DateTime  @default(now())
+}
+
+// Extended Email model to link with User
+model Email {
+  id              String    @id @default(cuid())
+  emailAddress    String
+  madeBy          String
+  createdByUser   User?     @relation("CreatedBy", fields: [createdByUserId], references: [id])
+  createdByUserId String?
+
+  department      Department @relation("DepartmentEmails", fields: [departmentId], references: [id])
+  departmentId    String
+
+  purpose         String    // Banking, Shopping, Work, Personal, Marketing
+  usedIn          String    // JSON array of service names
+  serviceProvider String    // Gmail, Outlook, Zoho Mail, Yahoo
+  cardProvider    String?   // HDFC Bank, Axis Bank, etc (optional)
+
+  mobileNumber    String?   // optional
+  purchasedDate   String?   // ISO date string
+  expireDate      String?   // ISO date string
+
+  password        String?   // encrypted password (never sent to client in API responses)
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
